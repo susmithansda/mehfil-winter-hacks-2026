@@ -2,6 +2,10 @@
 
 A seating desk for the host of a small winter wedding. When a party arrives late, preview where everyone can sit and see exactly which families need a new table.
 
+![Seating preview for the Sen grandparents](preview.png)
+
+[Download the narrated demo](Mehfil-demo.mp4) and [read the short writeup](SUBMISSION.md).
+
 ## Run locally
 
 Install [Amazon Corretto 21](https://aws.amazon.com/corretto/) and, from this repository, run:

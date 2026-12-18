@@ -1,4 +1,14 @@
 const el = id => document.getElementById(id);
+const solver = window.mehfilSolver ?? {
+  async options(payload) {
+    const response = await fetch('/options', {method:'POST', body:payload});
+    if (!response.ok) throw Error('Preview failed');
+    return response.json();
+  },
+  async runtime() {
+    return (await fetch('/runtime')).text();
+  }
+};
 const tableNames = ['Marigold','Saffron','Jasmine','Lotus'];
 const traits = ['Courtyard','Heated','Step-free','Heated · Step-free'];
 const features = [3,1,2,0];
@@ -54,12 +64,10 @@ el('form').onsubmit=async e=>{
   const party=[name,Number(el('size').value),Number(el('warm').checked)+2*Number(el('access').checked),-1];
   const rows=[...roster,party];if(roster.some(r=>r[0].toLowerCase()===name.toLowerCase())){message('Choose a distinct party name.');return;}
   try{
-    const response=await fetch('/options',{method:'POST',body:rows.map(r=>r.slice(1).join(',')).join('\n')});
-    if(!response.ok)throw Error('Preview failed');
-    const options=await response.json();
+    const options=await solver.options(rows.map(r=>r.slice(1).join(',')).join('\n'));
     if(revision!==version)return;
     showOptions(rows,options,revision);
-  }catch{message('Solver unavailable',['Check that the local server is running, then preview again.']);}
+  }catch{message('Solver unavailable',['Reload the page and preview again.']);}
 };
 function movement(rows,plan) {
   return rows.flatMap(([name,,,from],i) =>
@@ -135,5 +143,5 @@ el('example').onclick=()=>{
 };
 window.addEventListener('storage',e=>{if(e.key===key)location.reload();});
 el('print').onclick=()=>window.print();
-fetch('/runtime').then(r=>r.text()).then(s=>el('runtime').textContent=s).catch(()=>el('runtime').textContent='Runtime unavailable');
+solver.runtime().then(s=>el('runtime').textContent=s).catch(()=>el('runtime').textContent='Runtime unavailable');
 render();

@@ -1,5 +1,9 @@
 # Mehfil
 
+[Open the live seating planner](https://susmithansda.github.io/mehfil-winter-hacks-2026/). Choose **Try a late arrival for three** to compare all three heater placements.
+
+The public GitHub Pages edition runs the same Java seating algorithm in the visitor's browser. To build it with Amazon Corretto 21, run `mvn -f pages/pom.xml process-classes` followed by `python pages/assemble.py`. TeaVM compiles the solver to JavaScript. The files under `pages/target/site` form the deployment. The local edition below serves requests directly from the Corretto JVM.
+
 A seating desk for the host of a small winter wedding. When seven guests need heat and step-free access, having seven empty chairs does not solve the problem. Mehfil compares three ways to use one spare heater and shows which families would need to move.
 
 ![Three heater layouts for a late-arriving family](preview.png)

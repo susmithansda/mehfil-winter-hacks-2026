@@ -17,10 +17,14 @@ public class Mehfil {
         final Map<Key, Integer> costs = new HashMap<>();
         final int[] used = new int[4];
         final int impossible = 1000;
-        Solver(List<Party> parties) { this.parties = parties; }
+        final int[] features;
+        Solver(List<Party> parties, int[] features) {
+            this.parties = parties;
+            this.features = features;
+        }
 
         boolean fits(Party p, int t) {
-            return (FEATURES[t] & p.needs) == p.needs && used[t] + p.size <= CAPACITY;
+            return (features[t] & p.needs) == p.needs && used[t] + p.size <= CAPACITY;
         }
         int penalty(Party p, int t) { return p.before < 0 || p.before == t ? 0 : 1; }
         int cost(int i) {
@@ -62,6 +66,29 @@ public class Mehfil {
             return tables;
         }
     }
+    // A capacity deficit is a necessary-condition proof. Whole-party fit still
+    // requires the exact solver when all four capacity checks pass.
+    static String option(List<Party> parties, int heater) {
+        int[] traits = FEATURES.clone();
+        if (heater >= 0) traits[heater] |= 1;
+        int deficitMask = -1, required = 0, available = 0;
+        for (int mask : new int[]{0, 3, 1, 2}) {
+            int demand = 0, seats = 0;
+            for (Party party : parties) if ((party.needs & mask) == mask) demand += party.size;
+            for (int feature : traits) if ((feature & mask) == mask) seats += CAPACITY;
+            if (demand > seats) {
+                deficitMask = mask;
+                required = demand;
+                available = seats;
+                break;
+            }
+        }
+        int[] plan = deficitMask < 0 ? new Solver(parties, traits).solve() : null;
+        return "{\"heater\":" + heater + ",\"plan\":" + Arrays.toString(plan)
+            + ",\"mask\":" + deficitMask + ",\"required\":" + required
+            + ",\"available\":" + available + "}";
+    }
+
     static void send(HttpExchange x, int code, String type, byte[] bytes) throws IOException {
         x.getResponseHeaders().set("Content-Type", type);
         x.getResponseHeaders().set("Cache-Control", "no-store");
@@ -73,7 +100,7 @@ public class Mehfil {
     }
     static void serve(HttpExchange x) throws IOException {
         String path = x.getRequestURI().getPath();
-        if (path.equals("/solve") && x.getRequestMethod().equals("POST")) {
+        if ((path.equals("/solve") || path.equals("/options")) && x.getRequestMethod().equals("POST")) {
             byte[] bytes = x.getRequestBody().readNBytes(1025);
             if (bytes.length > 1024) { reply(x, 413, "Roster too large."); return; }
             List<Party> parties = new ArrayList<>();
@@ -82,8 +109,14 @@ public class Mehfil {
                 String[] fields = row.split(",");
                 parties.add(new Party(Integer.parseInt(fields[0]), Integer.parseInt(fields[1]), Integer.parseInt(fields[2])));
             }
+            if (path.equals("/options")) {
+                StringJoiner options = new StringJoiner(",", "[", "]");
+                for (int heater : new int[]{-1, 2, 3}) options.add(option(parties, heater));
+                send(x, 200, "application/json", options.toString().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (parties.stream().mapToInt(Party::size).sum() > 24) { reply(x,422,"The guest count exceeds the hall’s 24 seats."); return; }
-            int[] plan = new Solver(parties).solve();
+            int[] plan = new Solver(parties, FEATURES).solve();
             if (plan == null) reply(x, 422, "No table arrangement seats every party together with its requested access and heating.");
             else reply(x, 200, Arrays.toString(plan));
             return;
